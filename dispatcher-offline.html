@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dispatcher (Offline) — Text-only Call Form</title>
+  <style>
+:root{--accent:#2d6cdf}
+body{font-family:Segoe UI,Arial,Helvetica,sans-serif;margin:0;padding:0;color:#222;background:#f3f4f6}
+header{background:var(--accent);color:#fff;padding:12px}
+header .small{margin:0;font-size:0.9em;opacity:0.95}
+main{padding:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+section{background:#fff;padding:12px;border-radius:6px;box-shadow:0 1px 0 rgba(0,0,0,0.04)}
+.row{display:flex;gap:8px;margin-bottom:8px}
+input,select,textarea,button{font-family:inherit}
+input,select,textarea{padding:8px;border:1px solid #ccc;border-radius:4px;background:#fff}
+button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:4px;cursor:pointer}
+#usersList,#statusList,#activeCallsList,#logsList{max-height:360px;overflow:auto}
+.userItem,.statusItem,.callItem,.logItem{padding:8px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between}
+.callSummary{cursor:pointer}
+.callDetails{margin-top:8px;background:#f9fafb;padding:8px;border:1px solid #eee;border-radius:4px}
+.statusColor{width:14px;height:14px;display:inline-block;border-radius:3px;margin-right:8px;vertical-align:middle}
+.small{font-size:0.9em;color:#555}
+
+/* Collapsible section styles */
+.collapseBtn{background:transparent;border:none;color:#333;cursor:pointer;font-size:1em;padding:0 6px}
+.section.collapsed .section-body{display:none}
+.section h2{display:flex;align-items:center;justify-content:space-between}
+
+/* status list-only collapse */
+.listCollapseBtn{background:#eee;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;margin-left:6px}
+
+/* UI tweaks */
+.userItem button,.statusItem button,.callItem button,.logItem button { padding:6px 8px; font-size:0.9em }
+.callItem button { margin-left:6px }
+.statusListVertical{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow:auto;border:1px dashed #ddd;padding:6px;border-radius:4px;background:#fafafa}
+.statusChip{display:flex;align-items:center;gap:8px;padding:6px;border-radius:4px;background:#fff;border:1px solid #eee}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dispatcher (Offline)</h1>
+    <p class="small">All call fields are text inputs; click a call to expand and edit.</p>
+  </header>
+
+  <main>
+    <section id="users" class="section">
+      <h2>Users <button class="collapseBtn" data-target="users">▾</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <input id="usernameInput" placeholder="New username" />
+          <button id="addUserBtn">Add User</button>
+        </div>
+        <div id="usersList"></div>
+      </div>
+    </section>
+
+    <section id="statuses" class="section">
+      <h2>Status Presets <button class="collapseBtn" data-target="statuses">▾</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <input id="statusName" placeholder="Status name" />
+          <input id="statusColor" placeholder="Color (hex)" />
+          <button id="addStatusBtn">Add Status</button>
+          <button id="statusListToggle" class="listCollapseBtn">Hide list</button>
+        </div>
+        <div id="statusList"></div>
+      </div>
+    </section>
+
+    <section id="callCreator" class="section">
+      <h2>Create Call <button class="collapseBtn" data-target="callCreator">▾</button></h2>
+      <div class="section-body">
+        <!-- First row: origin, status (text), priority -->
+        <div class="row">
+          <input id="callOrigin" placeholder="Call Origin (text)" style="flex:1" />
+          <input id="callStatusText" placeholder="Call Status (text)" style="flex:1" />
+          <input id="callPriority" placeholder="Priority" style="width:140px" />
+        </div>
+
+        <!-- Second row: block, address, postal -->
+        <div class="row">
+          <input id="callBlock" placeholder="Block" style="width:120px" />
+          <input id="callAddress" placeholder="Address" style="flex:2" />
+          <input id="callPostal" placeholder="Postal" style="width:120px" />
+        </div>
+
+        <!-- Third row: title, code, primary unit -->
+        <div class="row">
+          <input id="callTitle" placeholder="Call Title" style="flex:1" />
+          <input id="callCode" placeholder="Code" style="width:120px" />
+          <input id="callPrimaryUnit" placeholder="Primary Unit" style="width:180px" />
+        </div>
+
+        <!-- Description (large) -->
+        <div class="row">
+          <textarea id="callDescription" placeholder="Call Description" rows="6" style="flex:1"></textarea>
+        </div>
+
+        <!-- Note + Create -->
+        <div class="row">
+          <input id="callNote" placeholder="Note (optional)" style="flex:1" />
+          <button id="createCallBtn" style="width:140px">+ Create Call</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="userLogs" class="section">
+      <h2>User Logs <button class="collapseBtn" data-target="userLogs">▾</button></h2>
+      <div class="section-body">
+        <div class="row">
+          <select id="logUserSelect" style="flex:1">
+            <option value="">-- choose user (optional) --</option>
+          </select>
+          <input id="logName" placeholder="Name (typed or chosen)" style="flex:1" />
+        </div>
+        <div class="row">
+          <input id="logOffence" placeholder="Offence (short)" style="flex:1" />
+          <input id="logPunishment" placeholder="Punishment" style="flex:1" />
+        </div>
+        <div class="row">
+          <button id="addLogBtn">Add Log</button>
+          <button id="clearLogsBtn" style="background:#f44;margin-left:8px">Clear All Logs</button>
+        </div>
+        <div id="logsList"></div>
+      </div>
+    </section>
+
+    <section id="activeCalls" class="section">
+      <h2>Active Calls <button class="collapseBtn" data-target="activeCalls">▾</button></h2>
+      <div class="section-body">
+        <div id="activeCallsList"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+/* Single-file offline dispatcher: all call fields text-only */
+(function(){
+const STORAGE_KEY = 'dispatcherData_v1';
+const COLLAPSE_KEY = 'dispatcherCollapses_v1';
+const EXTRA_KEY = 'dispatcherExtras_v1';
+
+function loadData(){ const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return {statuses:[], users:[], calls:[], logs:[]}; try{ const d = JSON.parse(raw); d.logs = d.logs || []; return d; }catch(e){ return {statuses:[], users:[], calls:[], logs:[]} } }
+function saveData(data){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function loadExtras(){ try{ return JSON.parse(localStorage.getItem(EXTRA_KEY) || '{}'); }catch(e){ return {}; } }
+function saveExtras(x){ localStorage.setItem(EXTRA_KEY, JSON.stringify(x)); }
+function nextId(arr){ return arr && arr.length ? (Math.max(...arr.map(x=>x.id))+1) : 1; }
+
+/* Renders */
+function renderStatuses(){ const data = loadData(); const list = document.getElementById('statusList'); if(!list) return; list.innerHTML=''; data.statuses.forEach(s=>{ const div=document.createElement('div'); div.className='statusItem'; const left=document.createElement('div'); left.innerHTML = `<span class="statusColor" style="background:${s.color||'#ddd'}"></span>${s.name}`; const right=document.createElement('div'); const del=document.createElement('button'); del.textContent='Delete'; del.style.background='#d9534f'; del.addEventListener('click', ()=>{ if(!confirm(`Delete status "${s.name}"? This will clear status for users/calls.`)) return; const d = loadData(); d.statuses = d.statuses.filter(x=>x.id!==s.id); d.users.forEach(u=>{ if(u.status_id===s.id) u.status_id=null; }); d.calls.forEach(c=>{ if(c.status_id===s.id) c.status_id=null; }); saveData(d); renderAll(); }); right.appendChild(del); div.appendChild(left); div.appendChild(right); list.appendChild(div); }); }
+
+function renderUsers(){ const data = loadData(); const list=document.getElementById('usersList'); if(!list) return; list.innerHTML=''; data.users.forEach(u=>{ const div=document.createElement('div'); div.className='userItem'; const left=document.createElement('div'); const status=data.statuses.find(x=>x.id===u.status_id); left.innerHTML = `<strong>${u.username}</strong><div class="small">${status?status.name:'No status'}</div>${u.note?`<div class="small">Note: ${u.note}</div>`:''}`; const right=document.createElement('div'); const sel=document.createElement('select'); const noneOpt=document.createElement('option'); noneOpt.value=''; noneOpt.text='(none)'; sel.appendChild(noneOpt); data.statuses.forEach(s=>{ const o=document.createElement('option'); o.value=s.id; o.text=s.name; if(u.status_id==s.id) o.selected=true; sel.appendChild(o); }); sel.addEventListener('change', ()=>{ const d=loadData(); const usr=d.users.find(x=>x.id===u.id); usr.status_id = sel.value ? Number(sel.value) : null; saveData(d); renderAll(); }); right.appendChild(sel); const noteBtn=document.createElement('button'); noteBtn.textContent='Edit Note'; noteBtn.style.background='#6c757d'; noteBtn.addEventListener('click', ()=>{ const d=loadData(); const usr=d.users.find(x=>x.id===u.id); const val=prompt('Enter note for user (leave empty to remove):', usr.note||'') || ''; usr.note = val.trim() || null; saveData(d); renderAll(); }); right.appendChild(noteBtn); const del=document.createElement('button'); del.textContent='Delete'; del.style.background='#d9534f'; del.addEventListener('click', ()=>{ if(!confirm(`Delete user "${u.username}"? This will remove them from any assigned calls and logs.`)) return; const d=loadData(); d.users = d.users.filter(x=>x.id!==u.id); d.calls.forEach(c=>{ c.units = (c.units||[]).filter(id=>id !== u.id); }); d.logs = (d.logs||[]).filter(l=>l.user_id !== u.id); saveData(d); renderAll(); }); right.appendChild(del); div.appendChild(left); div.appendChild(right); list.appendChild(div); }); const sel = document.getElementById('logUserSelect'); if(sel){ sel.innerHTML = '<option value=\"\">-- choose user (optional) --</option>'; data.users.forEach(u=>{ const o=document.createElement('option'); o.value=u.id; o.text=u.username; sel.appendChild(o); }); } }
+
+function renderCallUnitsSelector(){ /* primary unit is text-only now; no unit selector used */ return; }
+
+function makeExpandableCallElement(c){
+  const data = loadData();
+  const div = document.createElement('div'); div.className='callItem';
+  const left = document.createElement('div'); left.className='callSummary';
+  const statusText = c.status_text || '';
+  left.innerHTML = `<strong>${c.callTitle || c.address || '(no address)'}</strong><div class="small">${c.callOrigin?('Origin: '+c.callOrigin):''}${c.callPrimaryUnit?(' | Unit: '+c.callPrimaryUnit):''}</div><div class="small">Status: ${statusText} ${c.priority?(' | Priority: '+c.priority):''}</div>`;
+  const right = document.createElement('div');
+
+  left.addEventListener('click', (ev)=>{ if (ev.target.closest('button')) return; const details = div.querySelector('.callDetails'); if(details) details.style.display = details.style.display === 'none' ? 'block' : 'none'; });
+
+  const editBtn = document.createElement('button'); editBtn.textContent='Edit'; editBtn.addEventListener('click', ()=> renderCallEditor(div, c)); right.appendChild(editBtn);
+
+  const closeBtn = document.createElement('button'); closeBtn.textContent='Close'; closeBtn.addEventListener('click', ()=>{ if (!confirm('Mark call as closed?')) return; const d = loadData(); const call = d.calls.find(x=>x.id===c.id); if(call) call.is_active = false; saveData(d); renderActiveCalls(); }); right.appendChild(closeBtn);
+
+  const delBtn = document.createElement('button'); delBtn.textContent='Delete'; delBtn.style.background='#d9534f'; delBtn.addEventListener('click', ()=>{ if (!confirm('Delete this call permanently?')) return; const d = loadData(); d.calls = d.calls.filter(x=>x.id !== c.id); saveData(d); renderActiveCalls(); }); right.appendChild(delBtn);
+
+  div.appendChild(left); div.appendChild(right);
+
+  const details = document.createElement('div'); details.className='callDetails'; details.style.display='none';
+  // display all fields
+  const html = `
+    <div><strong>Origin:</strong> ${c.callOrigin || ''}</div>
+    <div><strong>Caller:</strong> ${c.callCaller || ''}</div>
+    <div><strong>Title:</strong> ${c.callTitle || ''}</div>
+    <div><strong>Address:</strong> ${c.callAddress || ''}</div>
+    <div><strong>Block:</strong> ${c.callBlock || ''} <strong>Postal:</strong> ${c.callPostal || ''}</div>
+    <div><strong>Code:</strong> ${c.callCode || ''} <strong>Priority:</strong> ${c.priority || ''}</div>
+    <div><strong>Primary Unit:</strong> ${c.callPrimaryUnit || ''}</div>
+    <div><strong>Description:</strong> ${c.callDescription || ''}</div>
+    <div><strong>Note:</strong> ${c.callNote || ''}</div>
+    <div class="small">Created: ${c.created_at || ''}</div>
+  `;
+  details.innerHTML = html;
+  div.appendChild(details);
+  return div;
+}
+
+function renderCallEditor(callDiv,c){
+  const data = loadData();
+  const editor = document.createElement('div'); editor.className='callDetails'; editor.style.display='block';
+  const mk = (id, value, placeholder, width='100%')=>{ const inp=document.createElement('input'); inp.value = value || ''; inp.id = 'edit_'+id; inp.placeholder = placeholder || ''; inp.style.width = width; inp.style.marginBottom='6px'; return inp; };
+  const originInput = mk('callOrigin', c.callOrigin, 'Call Origin'); const callerInput = mk('callCaller', c.callCaller, 'Caller Name');
+  const titleInput = mk('callTitle', c.callTitle, 'Call Title'); const addressInput = mk('callAddress', c.callAddress, 'Address'); const blockInput = mk('callBlock', c.callBlock, 'Block', '120px'); const postalInput = mk('callPostal', c.callPostal, 'Postal', '120px');
+  const codeInput = mk('callCode', c.callCode, 'Code', '120px'); const priorityInput = mk('priority', c.priority, 'Priority', '120px'); const primaryInput = mk('callPrimaryUnit', c.callPrimaryUnit, 'Primary Unit', '180px');
+  const desc = document.createElement('textarea'); desc.rows=5; desc.style.width='100%'; desc.style.marginBottom='6px'; desc.value = c.callDescription || '';
+  const note = document.createElement('input'); note.value = c.callNote || ''; note.placeholder = 'Note'; note.style.width='100%'; note.style.marginBottom='6px';
+  const saveBtn = document.createElement('button'); saveBtn.textContent='Save'; const cancelBtn = document.createElement('button'); cancelBtn.textContent='Cancel'; cancelBtn.style.background='#6c757d'; cancelBtn.style.marginLeft='8px';
+  editor.appendChild(originInput); editor.appendChild(callerInput); editor.appendChild(titleInput); editor.appendChild(addressInput);
+  // inline short fields row
+  const shortRow = document.createElement('div'); shortRow.className='row';
+  shortRow.appendChild(blockInput); shortRow.appendChild(postalInput); shortRow.appendChild(codeInput); shortRow.appendChild(priorityInput); shortRow.appendChild(primaryInput);
+  editor.appendChild(shortRow);
+  editor.appendChild(desc); editor.appendChild(note); editor.appendChild(saveBtn); editor.appendChild(cancelBtn);
+  callDiv.innerHTML = ''; callDiv.appendChild(editor);
+  cancelBtn.addEventListener('click', ()=>{ renderActiveCalls(); });
+  saveBtn.addEventListener('click', ()=>{ const d = loadData(); const call = d.calls.find(x=>x.id===c.id); if(!call) return alert('Call no longer exists'); call.callOrigin = document.getElementById('edit_callOrigin').value.trim(); call.callCaller = document.getElementById('edit_callCaller').value.trim(); call.callTitle = document.getElementById('edit_callTitle').value.trim(); call.callAddress = document.getElementById('edit_callAddress').value.trim(); call.callBlock = document.getElementById('edit_callBlock').value.trim(); call.callPostal = document.getElementById('edit_callPostal').value.trim(); call.callCode = document.getElementById('edit_callCode').value.trim(); call.priority = document.getElementById('edit_priority').value.trim(); call.callPrimaryUnit = document.getElementById('edit_callPrimaryUnit').value.trim(); call.callDescription = desc.value.trim(); call.callNote = note.value.trim(); saveData(d); renderActiveCalls(); });
+}
+
+function renderActiveCalls(){ const data = loadData(); const list = document.getElementById('activeCallsList'); if(!list) return; list.innerHTML=''; const calls = (data.calls||[]).slice().sort((a,b)=> new Date(b.created_at) - new Date(a.created_at)); calls.forEach(c=>{ list.appendChild(makeExpandableCallElement(c)); }); }
+
+/* Logs functions (unchanged) */
+function renderLogs(){ const data = loadData(); const list=document.getElementById('logsList'); if(!list) return; list.innerHTML=''; (data.logs||[]).slice().reverse().forEach(log=>{ const div=document.createElement('div'); div.className='logItem'; const left=document.createElement('div'); const user=data.users.find(u=>u.id===log.user_id); left.innerHTML=`<strong>${log.name || (user && user.username) || 'Unknown'}</strong><div class="small">Offence: ${log.offence || ''}</div><div class="small">Punishment: ${log.punishment || ''}</div><div class="small">At: ${log.created_at || ''}</div>`; const right=document.createElement('div'); const edit=document.createElement('button'); edit.textContent='Edit'; edit.addEventListener('click', ()=> editLog(log.id)); const del=document.createElement('button'); del.textContent='Delete'; del.style.background='#d9534f'; del.addEventListener('click', ()=>{ if(!confirm('Delete this log?')) return; const d=loadData(); d.logs=(d.logs||[]).filter(l=>l.id!==log.id); saveData(d); renderLogs(); }); right.appendChild(edit); right.appendChild(del); div.appendChild(left); div.appendChild(right); list.appendChild(div); }); }
+function editLog(id){ const d=loadData(); const log=(d.logs||[]).find(l=>l.id===id); if(!log) return alert('Log not found'); const name=prompt('Name:', log.name||'')||''; const offence=prompt('Offence:', log.offence||'')||''; const punishment=prompt('Punishment:', log.punishment||'')||''; log.name=name.trim()||null; log.offence=offence.trim()||null; log.punishment=punishment.trim()||null; saveData(d); renderLogs(); }
+
+/* create handlers */
+function addLog(){ const nameInput=document.getElementById('logName'); const userSelect=document.getElementById('logUserSelect'); const offence=document.getElementById('logOffence').value.trim(); const punishment=document.getElementById('logPunishment').value.trim(); const name = nameInput.value.trim() || (userSelect.value ? (loadData().users.find(u=>u.id==Number(userSelect.value)) || {}).username : '') || 'Unknown'; if(!name) return alert('Enter name or select a user'); if(!offence) return alert('Enter an offence'); const d=loadData(); d.logs = d.logs || []; const id = nextId(d.logs); d.logs.push({ id, user_id: userSelect.value ? Number(userSelect.value) : null, name, offence, punishment, created_at: new Date().toISOString() }); saveData(d); nameInput.value=''; document.getElementById('logOffence').value=''; document.getElementById('logPunishment').value=''; userSelect.value=''; renderLogs(); }
+
+function createCallFromForm(){
+  const origin = document.getElementById('callOrigin').value.trim();
+  const status_text = document.getElementById('callStatusText').value.trim();
+  const priority = document.getElementById('callPriority').value.trim();
+  const block = document.getElementById('callBlock').value.trim();
+  const address = document.getElementById('callAddress').value.trim();
+  const postal = document.getElementById('callPostal').value.trim();
+  const title = document.getElementById('callTitle').value.trim();
+  const code = document.getElementById('callCode').value.trim();
+  const primary = document.getElementById('callPrimaryUnit').value.trim();
+  const description = document.getElementById('callDescription').value.trim();
+  const note = document.getElementById('callNote').value.trim();
+  if (!address && !title) return alert('Enter Address or Title for the call');
+  const d = loadData();
+  const newCall = {
+    id: nextId(d.calls),
+    callOrigin: origin,
+    status_text: status_text,
+    priority,
+    callBlock: block,
+    callAddress: address,
+    callPostal: postal,
+    callTitle: title,
+    callCode: code,
+    callPrimaryUnit: primary,
+    callDescription: description,
+    callNote: note,
+    is_active: true,
+    created_at: new Date().toISOString()
+  };
+  d.calls.push(newCall);
+  saveData(d);
+  // clear entire form
+  ['callOrigin','callStatusText','callPriority','callBlock','callAddress','callPostal','callTitle','callCode','callPrimaryUnit','callDescription','callNote'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  renderActiveCalls();
+}
+
+/* Attach handlers and toggles */
+function attachHandlers(){
+  document.getElementById('addStatusBtn')?.addEventListener('click', ()=>{ const name=document.getElementById('statusName').value.trim(); const color=document.getElementById('statusColor').value.trim(); if(!name) return alert('Enter status name'); const d=loadData(); d.statuses.push({id: nextId(d.statuses), name, color}); saveData(d); document.getElementById('statusName').value=''; document.getElementById('statusColor').value=''; renderAll(); });
+  document.getElementById('addUserBtn')?.addEventListener('click', ()=>{ const username=document.getElementById('usernameInput').value.trim(); if(!username) return alert('Enter username'); const d=loadData(); d.users.push({id: nextId(d.users), username, status_id:null, note:null}); saveData(d); document.getElementById('usernameInput').value=''; renderAll(); });
+  document.getElementById('createCallBtn')?.addEventListener('click', createCallFromForm);
+  document.getElementById('addLogBtn')?.addEventListener('click', addLog);
+  document.getElementById('clearLogsBtn')?.addEventListener('click', ()=>{ if(!confirm('Clear all logs?')) return; const d=loadData(); d.logs=[]; saveData(d); renderLogs(); });
+
+  // status list toggle (list-only collapse)
+  const statusToggle = document.getElementById('statusListToggle');
+  if(statusToggle){
+    statusToggle.addEventListener('click', ()=>{
+      const list = document.getElementById('statusList'); if(!list) return;
+      const extras = loadExtras(); const key='statusListHidden'; extras[key] = !extras[key]; saveExtras(extras);
+      list.style.display = extras[key] ? 'none' : '';
+      statusToggle.textContent = extras[key] ? 'Show list' : 'Hide list';
+    });
+    const extras = loadExtras();
+    if(extras['statusListHidden']){ document.getElementById('statusList').style.display='none'; statusToggle.textContent='Show list'; } else statusToggle.textContent='Hide list';
+  }
+}
+
+/* Collapses & utilities */
+function loadCollapses(){ try{ return JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}'); }catch(e){ return {}; } }
+function saveCollapses(obj){ localStorage.setItem(COLLAPSE_KEY, JSON.stringify(obj)); }
+document.addEventListener('click', (e)=>{ const btn = e.target.closest('.collapseBtn'); if(!btn) return; const target = btn.dataset.target; const sec = document.getElementById(target); if(!sec) return; sec.classList.toggle('collapsed'); const map = loadCollapses(); map[target] = sec.classList.contains('collapsed'); saveCollapses(map); btn.textContent = sec.classList.contains('collapsed') ? '▸' : '▾'; });
+
+function renderAll(){ renderStatuses(); renderUsers(); renderCallStatusOptions(); renderCallUnitsSelector(); renderActiveCalls(); renderLogs(); applyCollapses(); setCollapseArrows(); }
+function applyCollapses(){ const map = loadCollapses(); document.querySelectorAll('.section').forEach(sec=>{ const id = sec.id; if(map[id]) sec.classList.add('collapsed'); else sec.classList.remove('collapsed'); }); }
+function setCollapseArrows(){ document.querySelectorAll('.collapseBtn').forEach(btn=>{ const target = btn.dataset.target; const sec = document.getElementById(target); if(sec && sec.classList.contains('collapsed')) btn.textContent='▸'; else btn.textContent='▾'; }); }
+
+/* Init */
+if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', ()=>{ attachHandlers(); renderAll(); }); } else { attachHandlers(); renderAll(); }
+})(); // end
+  </script>
+</body>
+</html>
